@@ -1,0 +1,71 @@
+// SQLite for the single-user freelancer app. The DB file lives on the
+// Render persistent disk in production and at backend/prisma/dev.db locally.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Client {
+  id         String    @id @default(cuid())
+  name       String
+  address    String?
+  gstin      String?
+  defaultPos String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  invoices   Invoice[]
+}
+
+model Invoice {
+  id                  String     @id @default(cuid())
+  invoiceNumber       String     @unique
+  invoiceDate         String     // DD/MM/YYYY as entered
+  financialYear       String     // e.g. "2026-27"
+  placeOfSupply       String
+
+  // Seller snapshot — captured at issue time so historical invoices stay
+  // accurate even if the seller's profile changes later.
+  sellerName          String
+  sellerGstin         String
+  sellerAddress       String?
+  sellerPan           String?
+
+  // Client snapshot. clientId links to the Client row when picked from the
+  // saved list; left null if the client was entered ad-hoc.
+  clientId            String?
+  client              Client?    @relation(fields: [clientId], references: [id])
+  clientName          String
+  clientGstin         String?
+  clientAddress       String?
+
+  subtotal            Float
+  cgst                Float
+  sgst                Float
+  igst                Float
+  grandTotal          Float
+  grandTotalInWords   String
+
+  lineItems           InvoiceLineItem[]
+
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+}
+
+model InvoiceLineItem {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  service     String
+  hsn         String
+  qty         Float
+  rate        Float
+  gstRate     Float
+  amount      Float
+}

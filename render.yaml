@@ -1,0 +1,25 @@
+# Render Blueprint for the Express + SQLite backend.
+# Deploy: connect this repo on render.com and pick "New > Blueprint".
+services:
+  - type: web
+    name: invoice-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install && npx prisma generate && npm run build
+    startCommand: node dist/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: invoice-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        value: "file:/data/invoice.db"
+      - key: CORS_ORIGIN
+        sync: false   # set in Render dashboard to your Vercel URL

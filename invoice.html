@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GST Invoice Generator</title>
+    <!-- jsPDF from CDN for client-side PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --blue: #1e40af;
+            --blue-dark: #1e3a8a;
+            --blue-light: #eff6ff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            background: #f1f5f9;
+            color: var(--text);
+            margin: 0;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+            padding: 48px 56px;
+        }
+
+        /* Top header: logo on the left, INVOICE + meta on the right */
+        .invoice-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding-bottom: 24px;
+            border-bottom: 2px solid var(--blue);
+            margin-bottom: 32px;
+        }
+
+        .logo-placeholder {
+            width: 120px;
+            height: 64px;
+            border: 1px dashed var(--border);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            font-size: 10px;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            background: #fafbfc;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        .logo-placeholder:hover { border-color: var(--blue); color: var(--blue); }
+
+        .logo-placeholder img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .logo-input { display: none; }
+
+        .invoice-meta-block {
+            text-align: right;
+        }
+
+        .invoice-meta-block .title {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--blue);
+            letter-spacing: 4px;
+            margin: 0 0 12px;
+        }
+
+        .invoice-meta-block .meta-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .invoice-meta-block .meta-row label {
+            margin: 0;
+            font-size: 12px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .invoice-meta-block .meta-row input,
+        .invoice-meta-block .meta-row select {
+            width: 200px;
+            padding: 4px 8px;
+            font-size: 14px;
+            text-align: right;
+            border: 1px solid transparent;
+            background: transparent;
+            font-family: inherit;
+            color: var(--text);
+        }
+
+        .invoice-meta-block .meta-row input:hover,
+        .invoice-meta-block .meta-row select:hover {
+            border-color: var(--border);
+        }
+
+        .invoice-meta-block .meta-row input:focus,
+        .invoice-meta-block .meta-row select:focus {
+            border-color: var(--blue);
+            background: #fff;
+            outline: none;
+        }
+
+        h2 {
+            color: var(--blue-dark);
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 0 0 12px;
+        }
+
+        section {
+            margin-bottom: 28px;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        input[type="text"],
+        input[type="number"],
+        textarea,
+        select {
+            display: block;
+            width: 100%;
+            padding: 8px 10px;
+            margin-top: 4px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 14px;
+            color: var(--text);
+            font-family: inherit;
+            background: #fff;
+        }
+
+        input:focus,
+        textarea:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--blue);
+            box-shadow: 0 0 0 2px var(--blue-light);
+        }
+
+        textarea { min-height: 72px; resize: vertical; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 16px;
+        }
+
+        thead th {
+            background: var(--blue);
+            color: #fff;
+            text-align: left;
+            padding: 12px;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        thead th:last-child { text-align: right; }
+
+        tbody td {
+            padding: 8px 6px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        tbody td:last-child { text-align: right; }
+
+        tbody td input {
+            margin: 0;
+            border-color: transparent;
+        }
+
+        tbody td input:hover { border-color: var(--border); }
+
+        .item-amount {
+            display: inline-block;
+            padding: 8px 10px;
+            font-weight: 600;
+            color: var(--blue-dark);
+        }
+
+        button {
+            background: var(--blue);
+            color: #fff;
+            border: none;
+            padding: 9px 18px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            margin-right: 8px;
+            font-weight: 500;
+        }
+
+        button:hover { background: var(--blue-dark); }
+
+        button.secondary {
+            background: #fff;
+            color: var(--blue);
+            border: 1px solid var(--blue);
+        }
+
+        button.secondary:hover { background: var(--blue-light); }
+
+        #totals {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 24px;
+        }
+
+        #totals .summary {
+            width: 360px;
+        }
+
+        #totals .summary p {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            font-size: 14px;
+            color: var(--text);
+        }
+
+        #totals .summary p span:first-child { color: var(--muted); }
+
+        #totals .summary p.grand {
+            border-top: 2px solid var(--blue);
+            margin-top: 12px;
+            padding-top: 14px;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--blue-dark);
+        }
+
+        #totals .summary p.grand span:first-child { color: var(--blue-dark); }
+
+        #amount-in-words {
+            display: block !important;
+            margin-top: 14px !important;
+            padding-top: 12px;
+            border-top: 1px dashed var(--border);
+            font-size: 13px;
+            font-style: italic;
+            color: var(--text);
+            text-align: left;
+        }
+
+        #download-pdf {
+            display: block;
+            margin: 32px auto 0;
+            padding: 12px 36px;
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        /* Validation feedback */
+        input.invalid, textarea.invalid {
+            border-color: #dc2626;
+            box-shadow: 0 0 0 2px #fee2e2;
+        }
+        tr.row-invalid input:not(.invalid) {
+            border-color: #fca5a5;
+        }
+        .error-msg {
+            display: block;
+            margin-top: 4px;
+            font-size: 12px;
+            color: #dc2626;
+            min-height: 14px;
+        }
+        #line-items-error { margin-top: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Top header: logo placeholder (left) | INVOICE title + number/date (right) -->
+        <header class="invoice-header">
+            <label class="logo-placeholder" for="logo-input" id="logo-box" title="Click to upload logo">
+                <span id="logo-text">Upload Logo</span>
+            </label>
+            <input type="file" id="logo-input" class="logo-input" accept="image/*">
+            <div class="invoice-meta-block">
+                <p class="title">INVOICE</p>
+                <div class="meta-row">
+                    <label for="invoice-number">Invoice #</label>
+                    <input type="text" id="invoice-number" value="INV-2025-26-001">
+                </div>
+                <small class="error-msg" id="invoice-number-error" style="text-align:right"></small>
+                <div class="meta-row">
+                    <label for="invoice-date">Date</label>
+                    <input type="text" id="invoice-date" placeholder="DD/MM/YYYY">
+                </div>
+                <small class="error-msg" id="invoice-date-error" style="text-align:right"></small>
+                <div class="meta-row">
+                    <label for="place-of-supply">Place of Supply</label>
+                    <select id="place-of-supply" style="width:200px"></select>
+                </div>
+                <small class="error-msg" id="place-of-supply-error" style="text-align:right"></small>
+            </div>
+        </header>
+
+        <div class="two-col">
+            <!-- Seller details -->
+            <section id="seller-details">
+                <h2>Seller Details</h2>
+                <label>Business Name
+                    <input type="text" id="seller-name" value="BigStep Technologies Private Limited">
+                    <small class="error-msg" id="seller-name-error"></small>
+                </label>
+                <label>Address
+                    <textarea id="seller-address" rows="4">Unit No 754-755, 7th Floor, JMD Megapolis,
+Sector-48, Gurugram-122018,
+Haryana, India</textarea>
+                </label>
+                <label>GSTIN
+                    <input type="text" id="seller-gstin" placeholder="22AAAAA0000A1Z5" maxlength="15" value="06AADCD0760G1Z1">
+                    <small class="error-msg" id="seller-gstin-error"></small>
+                </label>
+                <label>PAN
+                    <input type="text" id="seller-pan" placeholder="AAAAA0000A" maxlength="10" value="AADCD0760G">
+                </label>
+            </section>
+
+            <!-- Client details -->
+            <section id="client-details">
+                <h2>Client Details</h2>
+                <label>Name
+                    <input type="text" id="client-name">
+                    <small class="error-msg" id="client-name-error"></small>
+                </label>
+                <label>Address
+                    <textarea id="client-address"></textarea>
+                </label>
+                <label>GSTIN <span style="font-size:11px;color:var(--muted)">(optional for B2C)</span>
+                    <input type="text" id="client-gstin" placeholder="22AAAAA0000A1Z5" maxlength="15">
+                    <small class="error-msg" id="client-gstin-error"></small>
+                </label>
+            </section>
+        </div>
+
+        <!-- Line items: HSN + per-line GST rate so multi-rate invoices work -->
+        <section id="line-items">
+            <h2>Line Items</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:34%">Service</th>
+                        <th style="width:11%">HSN/SAC</th>
+                        <th style="width:7%">Qty</th>
+                        <th style="width:14%">Rate (₹)</th>
+                        <th style="width:11%">GST %</th>
+                        <th style="width:23%">Amount (₹)</th>
+                    </tr>
+                </thead>
+                <tbody id="line-items-body">
+                    <tr>
+                        <td><input type="text" class="item-service"></td>
+                        <td><input type="text" class="item-hsn" maxlength="8" placeholder="998314"></td>
+                        <td><input type="number" class="item-qty" min="0" value="1"></td>
+                        <td><input type="number" class="item-rate" min="0" step="0.01" value="0"></td>
+                        <td>
+                            <select class="item-gst-rate">
+                                <option value="0">0%</option>
+                                <option value="5">5%</option>
+                                <option value="12">12%</option>
+                                <option value="18" selected>18%</option>
+                                <option value="28">28%</option>
+                            </select>
+                        </td>
+                        <td><span class="item-amount" data-value="0">₹0</span></td>
+                    </tr>
+                </tbody>
+            </table>
+            <button type="button" id="add-row">+ Add Row</button>
+            <button type="button" id="remove-row" class="secondary">− Remove Row</button>
+            <small class="error-msg" id="line-items-error"></small>
+        </section>
+
+        <!-- Totals: CGST/SGST shown for intra-state, IGST for inter-state. -->
+        <section id="totals">
+            <div class="summary" id="totals-summary">
+                <p><span>Subtotal</span><span id="subtotal">₹0</span></p>
+                <p id="cgst-row" hidden><span>CGST</span><span id="cgst-amount">₹0</span></p>
+                <p id="sgst-row" hidden><span>SGST</span><span id="sgst-amount">₹0</span></p>
+                <p id="igst-row" hidden><span>IGST</span><span id="igst-amount">₹0</span></p>
+                <p class="grand"><span>Grand Total</span><span id="grand-total">₹0</span></p>
+                <p id="amount-in-words"></p>
+            </div>
+        </section>
+
+        <button id="download-pdf">Download Invoice</button>
+    </div>
+
+    <script>
+        // ===== Shared constants & pure helpers =====
+        // These are written framework-free so they port directly to a shared
+        // tax.ts / states.ts in the Angular + Node app described in the plan.
+
+        // Indian state code list. Codes come from the official GSTIN spec:
+        // 01–37 are states/UTs, 97 = Other Territory, 99 = Centre Jurisdiction.
+        const INDIAN_STATES = [
+            { code: '01', name: 'Jammu & Kashmir' },
+            { code: '02', name: 'Himachal Pradesh' },
+            { code: '03', name: 'Punjab' },
+            { code: '04', name: 'Chandigarh' },
+            { code: '05', name: 'Uttarakhand' },
+            { code: '06', name: 'Haryana' },
+            { code: '07', name: 'Delhi' },
+            { code: '08', name: 'Rajasthan' },
+            { code: '09', name: 'Uttar Pradesh' },
+            { code: '10', name: 'Bihar' },
+            { code: '11', name: 'Sikkim' },
+            { code: '12', name: 'Arunachal Pradesh' },
+            { code: '13', name: 'Nagaland' },
+            { code: '14', name: 'Manipur' },
+            { code: '15', name: 'Mizoram' },
+            { code: '16', name: 'Tripura' },
+            { code: '17', name: 'Meghalaya' },
+            { code: '18', name: 'Assam' },
+            { code: '19', name: 'West Bengal' },
+            { code: '20', name: 'Jharkhand' },
+            { code: '21', name: 'Odisha' },
+            { code: '22', name: 'Chhattisgarh' },
+            { code: '23', name: 'Madhya Pradesh' },
+            { code: '24', name: 'Gujarat' },
+            { code: '25', name: 'Daman & Diu' },
+            { code: '26', name: 'Dadra & Nagar Haveli' },
+            { code: '27', name: 'Maharashtra' },
+            { code: '28', name: 'Andhra Pradesh (Old)' },
+            { code: '29', name: 'Karnataka' },
+            { code: '30', name: 'Goa' },
+            { code: '31', name: 'Lakshadweep' },
+            { code: '32', name: 'Kerala' },
+            { code: '33', name: 'Tamil Nadu' },
+            { code: '34', name: 'Puducherry' },
+            { code: '35', name: 'Andaman & Nicobar Islands' },
+            { code: '36', name: 'Telangana' },
+            { code: '37', name: 'Andhra Pradesh' },
+            { code: '97', name: 'Other Territory' },
+            { code: '99', name: 'Centre Jurisdiction' },
+        ];
+
+        // Split a single GST rate into CGST/SGST (intra-state) or IGST (inter-state)
+        // based on whether the seller and the place of supply are in the same state.
+        // Returns absolute tax amounts for the given taxable value.
+        function splitGst(taxableValue, ratePercent, sellerStateCode, posStateCode) {
+            const totalTax = taxableValue * (ratePercent / 100);
+            if (sellerStateCode && posStateCode && sellerStateCode === posStateCode) {
+                return { cgst: totalTax / 2, sgst: totalTax / 2, igst: 0, intraState: true };
+            }
+            return { cgst: 0, sgst: 0, igst: totalTax, intraState: false };
+        }
+
+        // Convert a number to Indian-style words: lakhs/crores grouping, Rupees + Paise.
+        // Examples:
+        //   0           → "Zero Rupees Only"
+        //   1234.50     → "One Thousand Two Hundred Thirty Four Rupees and Fifty Paise Only"
+        //   123456.25   → "One Lakh Twenty Three Thousand Four Hundred Fifty Six Rupees and Twenty Five Paise Only"
+        function inrInWords(amount) {
+            const ONES = ['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine',
+                'Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+            const TENS = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+
+            function twoDigit(n) {
+                if (n < 20) return ONES[n];
+                const t = Math.floor(n / 10), o = n % 10;
+                return TENS[t] + (o ? ' ' + ONES[o] : '');
+            }
+            function threeDigit(n) {
+                const h = Math.floor(n / 100), r = n % 100;
+                let s = '';
+                if (h) s += ONES[h] + ' Hundred';
+                if (r) s += (s ? ' ' : '') + twoDigit(r);
+                return s;
+            }
+            // Indian grouping: crore, lakh, thousand, hundred-tens-ones.
+            function intToWords(n) {
+                if (n === 0) return 'Zero';
+                const crore = Math.floor(n / 10000000);
+                const lakh = Math.floor((n % 10000000) / 100000);
+                const thousand = Math.floor((n % 100000) / 1000);
+                const rest = n % 1000;
+                const parts = [];
+                if (crore) parts.push(intToWords(crore) + ' Crore');
+                if (lakh) parts.push(twoDigit(lakh) + ' Lakh');
+                if (thousand) parts.push(twoDigit(thousand) + ' Thousand');
+                if (rest) parts.push(threeDigit(rest));
+                return parts.join(' ');
+            }
+
+            const safe = Math.max(0, Number(amount) || 0);
+            const rupees = Math.floor(safe);
+            const paise = Math.round((safe - rupees) * 100);
+            let out = intToWords(rupees) + ' Rupees';
+            if (paise > 0) out += ' and ' + twoDigit(paise) + ' Paise';
+            return out + ' Only';
+        }
+
+        // ===== DOM refs =====
+        const tbody = document.getElementById('line-items-body');
+        const subtotalEl = document.getElementById('subtotal');
+        const grandTotalEl = document.getElementById('grand-total');
+        const invoiceDateEl = document.getElementById('invoice-date');
+        const logoInput = document.getElementById('logo-input');
+        const logoBox = document.getElementById('logo-box');
+
+        // Default logo (overrideable by uploading via the logo box).
+        const defaultLogoUrl = 'https://i.ibb.co/6cC72DpL/bigstep-technologies-logo.jpg';
+
+        // Holds the logo as a data URL (used by jsPDF addImage). On-page
+        // display can use the direct URL even if CORS blocks canvas reads.
+        let logoDataUrl = null;
+
+        // Display the default logo immediately, then attempt a CORS-enabled
+        // load so we can embed it into the PDF too.
+        (function loadDefaultLogo() {
+            logoBox.innerHTML = '';
+            const displayImg = document.createElement('img');
+            displayImg.src = defaultLogoUrl;
+            displayImg.alt = 'Company logo';
+            logoBox.appendChild(displayImg);
+
+            const corsImg = new Image();
+            corsImg.crossOrigin = 'anonymous';
+            corsImg.onload = () => {
+                try {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = corsImg.naturalWidth;
+                    canvas.height = corsImg.naturalHeight;
+                    canvas.getContext('2d').drawImage(corsImg, 0, 0);
+                    logoDataUrl = canvas.toDataURL('image/jpeg');
+                } catch (err) {
+                    console.warn('Default logo blocked from canvas; PDF will skip it:', err);
+                }
+            };
+            corsImg.onerror = () => console.warn('Default logo CORS load failed; PDF will skip it.');
+            corsImg.src = defaultLogoUrl;
+        })();
+
+        logoInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                logoDataUrl = evt.target.result;
+                logoBox.innerHTML = '';
+                const img = document.createElement('img');
+                img.src = logoDataUrl;
+                img.alt = 'Company logo';
+                logoBox.appendChild(img);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Indian-style number format: ₹1,00,000 (lakhs/crores grouping).
+        // Show decimals only when non-zero (e.g. ₹99.50) — whole rupees stay clean.
+        const inrFormatter = new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: 'INR',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2,
+        });
+
+        // Default invoice date to today in DD/MM/YYYY
+        (function setTodayAsDefault() {
+            const d = new Date();
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            invoiceDateEl.value = `${dd}/${mm}/${d.getFullYear()}`;
+        })();
+
+        // ---- Invoice number sequencing ----
+        // Indian FY runs April–March. e.g. May 2026 → "2026-27".
+        const invoiceNumberEl = document.getElementById('invoice-number');
+
+        function currentFinancialYear() {
+            const d = new Date();
+            const startYear = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+            const endTwoDigit = String((startYear + 1) % 100).padStart(2, '0');
+            return `${startYear}-${endTwoDigit}`;
+        }
+
+        function buildInvoiceNumber(seq) {
+            return `INV-${currentFinancialYear()}-${String(seq).padStart(3, '0')}`;
+        }
+
+        // Storage key includes the FY, so April 1 automatically restarts the
+        // counter at 001 for the new financial year.
+        function seqStorageKey() {
+            return `gst-invoice-next-seq-${currentFinancialYear()}`;
+        }
+
+        function getNextSeq() {
+            const stored = parseInt(localStorage.getItem(seqStorageKey()), 10);
+            return Number.isFinite(stored) && stored > 0 ? stored : 1;
+        }
+
+        function setNextSeq(n) {
+            localStorage.setItem(seqStorageKey(), String(n));
+        }
+
+        // Prefill the input with the next pending number on load.
+        invoiceNumberEl.value = buildInvoiceNumber(getNextSeq());
+
+        // Row amount: Qty × Rate. Stash raw value on dataset for totals math.
+        function updateRowAmount(row) {
+            const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+            const rate = parseFloat(row.querySelector('.item-rate').value) || 0;
+            const amount = qty * rate;
+            const span = row.querySelector('.item-amount');
+            span.textContent = inrFormatter.format(amount);
+            span.dataset.value = amount;
+        }
+
+        // Totals: per-row taxable values fed through splitGst() against the
+        // seller's state and the place of supply, aggregated into CGST/SGST or
+        // IGST. Grand total = subtotal + total tax. Amount in words below.
+        function updateTotals() {
+            const sellerGstin = document.getElementById('seller-gstin').value || '';
+            const sellerStateCode = sellerGstin.length >= 2 ? sellerGstin.slice(0, 2) : '';
+            const posStateCode = document.getElementById('place-of-supply').value || '';
+
+            let subtotal = 0;
+            let cgst = 0, sgst = 0, igst = 0;
+
+            tbody.querySelectorAll('tr').forEach(row => {
+                const amount = parseFloat(row.querySelector('.item-amount').dataset.value) || 0;
+                const rate = parseFloat(row.querySelector('.item-gst-rate').value) || 0;
+                subtotal += amount;
+                if (!sellerStateCode || !posStateCode) return; // tax undecided
+                const split = splitGst(amount, rate, sellerStateCode, posStateCode);
+                cgst += split.cgst;
+                sgst += split.sgst;
+                igst += split.igst;
+            });
+
+            const grandTotal = subtotal + cgst + sgst + igst;
+
+            subtotalEl.textContent = inrFormatter.format(subtotal);
+            document.getElementById('cgst-amount').textContent = inrFormatter.format(cgst);
+            document.getElementById('sgst-amount').textContent = inrFormatter.format(sgst);
+            document.getElementById('igst-amount').textContent = inrFormatter.format(igst);
+
+            // Show only the rows that carry value — keeps the panel clean for
+            // 0%-rate or pos-not-yet-picked cases.
+            document.getElementById('cgst-row').hidden = !(cgst > 0);
+            document.getElementById('sgst-row').hidden = !(sgst > 0);
+            document.getElementById('igst-row').hidden = !(igst > 0);
+
+            grandTotalEl.textContent = inrFormatter.format(grandTotal);
+            document.getElementById('amount-in-words').textContent = grandTotal > 0
+                ? '(' + inrInWords(grandTotal) + ')'
+                : '';
+        }
+
+        function bindRow(row) {
+            row.querySelectorAll('.item-qty, .item-rate').forEach(input => {
+                input.addEventListener('input', () => {
+                    updateRowAmount(row);
+                    updateTotals();
+                });
+            });
+            row.querySelectorAll('.item-gst-rate').forEach(sel => {
+                sel.addEventListener('change', updateTotals);
+            });
+        }
+
+        // ---- Place of supply: populate dropdown + default from seller's GSTIN ----
+        const posSelect = document.getElementById('place-of-supply');
+        posSelect.innerHTML = '<option value="">— Select state —</option>'
+            + INDIAN_STATES.map(s => `<option value="${s.code}">${s.code} — ${s.name}</option>`).join('');
+        posSelect.addEventListener('change', updateTotals);
+
+        const sellerGstinEl = document.getElementById('seller-gstin');
+        function syncPosFromSeller() {
+            if (posSelect.value) return; // respect explicit user choice
+            const code = sellerGstinEl.value.slice(0, 2);
+            if (INDIAN_STATES.some(s => s.code === code)) {
+                posSelect.value = code;
+            }
+        }
+        sellerGstinEl.addEventListener('blur', () => { syncPosFromSeller(); updateTotals(); });
+        sellerGstinEl.addEventListener('input', updateTotals); // state may have shifted
+
+        // Seed initial row, totals, and pos default
+        tbody.querySelectorAll('tr').forEach(row => {
+            bindRow(row);
+            updateRowAmount(row);
+        });
+        syncPosFromSeller();
+        updateTotals();
+
+        document.getElementById('add-row').addEventListener('click', () => {
+            const newRow = document.createElement('tr');
+            newRow.innerHTML = `
+                <td><input type="text" class="item-service"></td>
+                <td><input type="text" class="item-hsn" maxlength="8" placeholder="998314"></td>
+                <td><input type="number" class="item-qty" min="0" value="1"></td>
+                <td><input type="number" class="item-rate" min="0" step="0.01" value="0"></td>
+                <td>
+                    <select class="item-gst-rate">
+                        <option value="0">0%</option>
+                        <option value="5">5%</option>
+                        <option value="12">12%</option>
+                        <option value="18" selected>18%</option>
+                        <option value="28">28%</option>
+                    </select>
+                </td>
+                <td><span class="item-amount" data-value="0">₹0</span></td>
+            `;
+            tbody.appendChild(newRow);
+            bindRow(newRow);
+            updateRowAmount(newRow);
+            updateTotals();
+        });
+
+        document.getElementById('remove-row').addEventListener('click', () => {
+            if (tbody.rows.length > 1) {
+                tbody.deleteRow(-1);
+                updateTotals();
+            }
+        });
+
+        // ---- GSTIN validation ----
+        // Pure-JS, also runnable in Node.js. The function returns
+        //   { valid: true }                — input is a valid GSTIN
+        //   { valid: false, error: "..." } — with a user-friendly reason
+        function validateGstin(gstin) {
+            if (gstin == null || gstin === '') {
+                return { valid: false, error: 'GSTIN is required.' };
+            }
+            const value = String(gstin).trim().toUpperCase();
+            if (value.length !== 15) {
+                return { valid: false, error: 'GSTIN must be exactly 15 characters.' };
+            }
+            // 2-digit state + PAN(5L+4D+1L) + entity(1-9 or A-Z) + literal "Z" + checksum char.
+            const FORMAT = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+            if (!FORMAT.test(value)) {
+                return { valid: false, error: 'GSTIN format is invalid. Expected pattern: 22AAAAA0000A1Z5' };
+            }
+            // State code must be a real Indian state/UT (01–37) or 97/99.
+            const stateCode = parseInt(value.slice(0, 2), 10);
+            const validStates = new Set([97, 99]);
+            for (let i = 1; i <= 37; i++) validStates.add(i);
+            if (!validStates.has(stateCode)) {
+                return { valid: false, error: `State code "${value.slice(0, 2)}" is not a valid Indian state/UT.` };
+            }
+            // Mod-36 checksum on the first 14 chars must equal char #15.
+            if (!verifyGstinChecksum(value)) {
+                return { valid: false, error: 'GSTIN check digit is incorrect — please re-check the number.' };
+            }
+            return { valid: true };
+        }
+
+        // GSTIN check-digit algorithm (Mod 36). Char values: 0-9 → 0-9, A-Z → 10-35.
+        // Odd positions (1,3,…,13) use factor 1; even positions (2,4,…,14) use factor 2.
+        // For each product, the "digit sum in base 36" is added to the running total:
+        //   contrib = floor(p/36) + (p mod 36)
+        // Final check value = (36 − sum mod 36) mod 36, mapped back to 0-9 / A-Z.
+        function verifyGstinChecksum(gstin) {
+            const codeOf = (ch) => {
+                if (ch >= '0' && ch <= '9') return ch.charCodeAt(0) - 48;
+                return ch.charCodeAt(0) - 55; // 'A'=65 → 10
+            };
+            const charOf = (n) => n < 10
+                ? String.fromCharCode(48 + n)
+                : String.fromCharCode(55 + n);
+
+            let sum = 0;
+            for (let i = 0; i < 14; i++) {
+                const code = codeOf(gstin[i]);
+                const factor = (i % 2 === 0) ? 1 : 2;
+                const product = code * factor;
+                sum += Math.floor(product / 36) + (product % 36);
+            }
+            const computed = (36 - (sum % 36)) % 36;
+            return charOf(computed) === gstin[14];
+        }
+
+        // Wire validation onto a GSTIN input. allowEmpty=true treats blank as valid
+        // (used for client GSTIN since B2C invoices don't include one).
+        function attachGstinValidation(inputId, errorId, allowEmpty) {
+            const input = document.getElementById(inputId);
+            const errEl = document.getElementById(errorId);
+
+            // Auto-uppercase as the user types — GSTIN is uppercase only.
+            input.addEventListener('input', () => {
+                const upper = input.value.toUpperCase();
+                if (upper !== input.value) {
+                    const pos = input.selectionStart;
+                    input.value = upper;
+                    input.setSelectionRange(pos, pos);
+                }
+                // Clear stale error while editing
+                input.classList.remove('invalid');
+                errEl.textContent = '';
+            });
+
+            input.addEventListener('blur', () => runCheck());
+
+            function runCheck() {
+                const val = input.value.trim();
+                if (allowEmpty && val === '') {
+                    input.classList.remove('invalid');
+                    errEl.textContent = '';
+                    return true;
+                }
+                const result = validateGstin(val);
+                if (result.valid) {
+                    input.classList.remove('invalid');
+                    errEl.textContent = '';
+                    return true;
+                }
+                input.classList.add('invalid');
+                errEl.textContent = result.error;
+                return false;
+            }
+
+            // Expose a programmatic check for the submit handler
+            input._validateGstin = runCheck;
+        }
+
+        attachGstinValidation('seller-gstin', 'seller-gstin-error', false);
+        attachGstinValidation('client-gstin', 'client-gstin-error', true);
+
+        // ---- Generic invoice validation ----
+        // Reusable shape: each rule produces { valid, error } given the form's
+        // current state. The runner collects all failures, paints inline errors,
+        // and shows a summary banner. This same module shape transplants to
+        // a Node/Express middleware unchanged.
+
+        const required = (label) => (val) => ({
+            valid: !!(val && String(val).trim()),
+            error: `${label} is required.`,
+        });
+
+        const validDateDDMMYYYY = (val) => {
+            const s = String(val || '').trim();
+            if (!s) return { valid: false, error: 'Invoice date is required.' };
+            const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+            if (!m) return { valid: false, error: 'Invoice date must be in DD/MM/YYYY format.' };
+            const d = new Date(+m[3], +m[2] - 1, +m[1]);
+            const realDate = d.getFullYear() === +m[3]
+                && d.getMonth() === +m[2] - 1
+                && d.getDate() === +m[1];
+            if (!realDate) return { valid: false, error: 'Invoice date is not a real calendar date.' };
+            return { valid: true };
+        };
+
+        // Field-level rule list. Each entry maps an input → its inline error
+        // element → a validator function. Easy to extend: add a new line.
+        const FIELD_RULES = [
+            { id: 'invoice-number',   errId: 'invoice-number-error',   label: 'Invoice number',  check: required('Invoice number') },
+            { id: 'invoice-date',     errId: 'invoice-date-error',     label: 'Invoice date',    check: validDateDDMMYYYY },
+            { id: 'place-of-supply',  errId: 'place-of-supply-error',  label: 'Place of supply', check: required('Place of supply') },
+            { id: 'seller-name',      errId: 'seller-name-error',      label: 'Business name',   check: required('Business name') },
+            { id: 'client-name',      errId: 'client-name-error',      label: 'Client name',     check: required('Client name') },
+        ];
+
+        // Line-item rule: at least one row with service text + HSN + qty > 0 + rate > 0.
+        // HSN/SAC is mandatory under CGST Rule 46 for any taxable supply.
+        // Per-cell red borders show *which* field is wrong; a single inline
+        // caption under the table summarises the row-level reason.
+        function validateLineItems() {
+            const errors = [];
+            const lineErrEl = document.getElementById('line-items-error');
+            const rows = tbody.querySelectorAll('tr');
+            let usableRows = 0;
+            rows.forEach((row, idx) => {
+                row.classList.remove('row-invalid');
+                const serviceEl = row.querySelector('.item-service');
+                const hsnEl = row.querySelector('.item-hsn');
+                const qtyEl = row.querySelector('.item-qty');
+                const rateEl = row.querySelector('.item-rate');
+                [serviceEl, hsnEl, qtyEl, rateEl].forEach(el => el.classList.remove('invalid'));
+
+                const service = serviceEl.value.trim();
+                const hsn = hsnEl.value.trim();
+                const qty = parseFloat(qtyEl.value);
+                const rate = parseFloat(rateEl.value);
+                const allBlank = !service && !hsn && (!qty || qty === 0) && (!rate || rate === 0);
+                if (allBlank) return; // truly empty rows are silently ignored
+
+                const rowErrors = [];
+                if (!service) { serviceEl.classList.add('invalid'); rowErrors.push('service description'); }
+                if (!hsn) {
+                    hsnEl.classList.add('invalid'); rowErrors.push('HSN/SAC');
+                } else if (!/^\d{4,8}$/.test(hsn)) {
+                    hsnEl.classList.add('invalid'); rowErrors.push('HSN must be 4-8 digits');
+                }
+                if (!Number.isFinite(qty) || qty <= 0) { qtyEl.classList.add('invalid'); rowErrors.push('quantity > 0'); }
+                if (!Number.isFinite(rate) || rate <= 0) { rateEl.classList.add('invalid'); rowErrors.push('rate > 0'); }
+
+                if (rowErrors.length > 0) {
+                    row.classList.add('row-invalid');
+                    errors.push(`Row ${idx + 1}: missing ${rowErrors.join(', ')}.`);
+                } else {
+                    usableRows++;
+                }
+            });
+            if (usableRows === 0) {
+                errors.push('Add at least one line item with service, HSN, quantity, and rate.');
+            }
+            lineErrEl.textContent = errors.join(' ');
+            return errors;
+        }
+
+        // Run all rules. Returns an array of human-readable error strings.
+        function validateInvoice() {
+            const errors = [];
+
+            FIELD_RULES.forEach(rule => {
+                const input = document.getElementById(rule.id);
+                const errEl = document.getElementById(rule.errId);
+                const result = rule.check(input.value);
+                if (result.valid) {
+                    input.classList.remove('invalid');
+                    if (errEl) errEl.textContent = '';
+                } else {
+                    input.classList.add('invalid');
+                    if (errEl) errEl.textContent = result.error;
+                    errors.push(result.error);
+                }
+            });
+
+            // GSTIN checks delegate to the validators we attached earlier.
+            if (!document.getElementById('seller-gstin')._validateGstin()) {
+                errors.push('Seller GSTIN is invalid.');
+            }
+            if (!document.getElementById('client-gstin')._validateGstin()) {
+                errors.push('Client GSTIN is invalid.');
+            }
+
+            errors.push(...validateLineItems());
+            return errors;
+        }
+
+        // Per-rule wiring: clear inline error while typing, re-validate on blur
+        // so problems surface field-by-field as the user moves through the form.
+        FIELD_RULES.forEach(rule => {
+            const input = document.getElementById(rule.id);
+            const errEl = document.getElementById(rule.errId);
+            input.addEventListener('input', () => {
+                input.classList.remove('invalid');
+                if (errEl) errEl.textContent = '';
+            });
+            input.addEventListener('blur', () => {
+                const result = rule.check(input.value);
+                if (result.valid) {
+                    input.classList.remove('invalid');
+                    if (errEl) errEl.textContent = '';
+                } else {
+                    input.classList.add('invalid');
+                    if (errEl) errEl.textContent = result.error;
+                }
+            });
+        });
+
+        // Live-clear the per-row line-item errors as the user edits cells.
+        tbody.addEventListener('input', (e) => {
+            const cell = e.target;
+            if (cell.matches('.item-service, .item-hsn, .item-qty, .item-rate')) {
+                cell.classList.remove('invalid');
+                cell.closest('tr').classList.remove('row-invalid');
+                document.getElementById('line-items-error').textContent = '';
+            }
+        });
+
+        // jsPDF's built-in fonts don't include the ₹ glyph. We lazy-load a
+        // Unicode TTF the first time the user hits Download, register it with
+        // jsPDF, and use ₹ directly. If the fetch fails (offline / CORS), we
+        // gracefully fall back to "Rs." so the PDF still renders.
+        const PDF_FONT_URL = 'https://cdn.jsdelivr.net/gh/google/fonts@main/apache/roboto/static/Roboto-Regular.ttf';
+        let cachedFontBase64 = null;
+        let pdfCurrencyPrefix = 'Rs. ';
+
+        async function fetchFontBase64() {
+            if (cachedFontBase64) return cachedFontBase64;
+            const res = await fetch(PDF_FONT_URL);
+            if (!res.ok) throw new Error('Font HTTP ' + res.status);
+            const blob = await res.blob();
+            cachedFontBase64 = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+            return cachedFontBase64;
+        }
+
+        function formatPdfAmount(n) {
+            return pdfCurrencyPrefix + new Intl.NumberFormat('en-IN', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2,
+            }).format(n);
+        }
+
+        // Convert an on-screen ₹ string into PDF form (₹ stays if font loaded,
+        // otherwise becomes "Rs. ").
+        function rupeeForPdf(text) {
+            return text.replace('₹', pdfCurrencyPrefix);
+        }
+
+        document.getElementById('download-pdf').addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+
+            // Run every rule. Each failure paints its own field/row inline.
+            // Abort if any failed and jump the user to the first invalid field.
+            const errors = validateInvoice();
+            if (errors.length > 0) {
+                const firstInvalid = document.querySelector('input.invalid, textarea.invalid');
+                if (firstInvalid) {
+                    firstInvalid.focus();
+                    firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                return;
+            }
+
+            const originalLabel = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Preparing PDF...';
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+
+            // Try to load a Unicode font so we can render ₹ in the PDF.
+            try {
+                const base64 = await fetchFontBase64();
+                doc.addFileToVFS('Roboto-Regular.ttf', base64);
+                doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+                doc.setFont('Roboto', 'normal');
+                pdfCurrencyPrefix = '₹';
+            } catch (err) {
+                console.warn('Unicode font load failed; using "Rs." in PDF:', err);
+                pdfCurrencyPrefix = 'Rs. ';
+            }
+
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const left = 40;
+            const right = pageWidth - 40;
+            let y = 50;
+
+            // Header — logo on left (if uploaded), title + meta on right
+            if (logoDataUrl) {
+                try {
+                    const fmt = logoDataUrl.startsWith('data:image/png') ? 'PNG'
+                              : logoDataUrl.startsWith('data:image/jpeg') ? 'JPEG'
+                              : 'PNG';
+                    doc.addImage(logoDataUrl, fmt, left, y - 20, 90, 40);
+                } catch (err) {
+                    // If the format isn't supported by jsPDF, skip silently
+                    console.warn('Logo skipped in PDF:', err);
+                }
+            }
+            doc.setFontSize(22);
+            doc.setTextColor(30, 64, 175);
+            doc.text('TAX INVOICE', right, y, { align: 'right' });
+            doc.setFontSize(10);
+            doc.setTextColor(15, 23, 42);
+            doc.text('Invoice #: ' + document.getElementById('invoice-number').value, right, y + 16, { align: 'right' });
+            doc.text('Date: ' + invoiceDateEl.value, right, y + 30, { align: 'right' });
+
+            // Place of supply (CGST Rule 46 mandatory field)
+            const posCode = document.getElementById('place-of-supply').value;
+            const posState = INDIAN_STATES.find(s => s.code === posCode);
+            if (posState) {
+                doc.text('Place of Supply: ' + posCode + ' - ' + posState.name, right, y + 44, { align: 'right' });
+                y += 58;
+            } else {
+                y += 44;
+            }
+            doc.setDrawColor(30, 64, 175);
+            doc.setLineWidth(1.5);
+            doc.line(left, y, right, y);
+            y += 24;
+
+            // Seller / Client side-by-side
+            const colW = (right - left) / 2 - 10;
+            doc.setFontSize(11);
+            doc.setTextColor(30, 58, 138);
+            doc.text('From (Seller)', left, y);
+            doc.text('To (Client)', left + colW + 20, y);
+            y += 14;
+            doc.setFontSize(10);
+            doc.setTextColor(15, 23, 42);
+
+            const sellerLines = [
+                document.getElementById('seller-name').value,
+                document.getElementById('seller-address').value,
+                'GSTIN: ' + document.getElementById('seller-gstin').value,
+                'PAN: ' + document.getElementById('seller-pan').value,
+            ];
+            const clientLines = [
+                document.getElementById('client-name').value,
+                document.getElementById('client-address').value,
+                'GSTIN: ' + document.getElementById('client-gstin').value,
+            ];
+            const sellerWrapped = doc.splitTextToSize(sellerLines.join('\n'), colW);
+            const clientWrapped = doc.splitTextToSize(clientLines.join('\n'), colW);
+            doc.text(sellerWrapped, left, y);
+            doc.text(clientWrapped, left + colW + 20, y);
+            y += Math.max(sellerWrapped.length, clientWrapped.length) * 12 + 16;
+
+            // Line items table — 6 cols: Service | HSN | Qty | Rate | GST% | Amount
+            const tableW = right - left;
+            const cols = {
+                service: { x: left + 5,                    width: tableW * 0.34 - 10 },
+                hsn:     { x: left + tableW * 0.34 + 5 },
+                qty:     { x: left + tableW * 0.45 + 5 },
+                rate:    { x: left + tableW * 0.52 + 5 },
+                gstPct:  { x: left + tableW * 0.66 + 5 },
+                amount:  { x: right - 5 },
+            };
+            doc.setFillColor(30, 64, 175);
+            doc.setTextColor(255, 255, 255);
+            doc.rect(left, y, tableW, 20, 'F');
+            doc.setFontSize(10);
+            doc.text('Service',  cols.service.x,  y + 14);
+            doc.text('HSN/SAC',  cols.hsn.x,      y + 14);
+            doc.text('Qty',      cols.qty.x,      y + 14);
+            doc.text('Rate',     cols.rate.x,     y + 14);
+            doc.text('GST %',    cols.gstPct.x,   y + 14);
+            doc.text('Amount',   cols.amount.x,   y + 14, { align: 'right' });
+            y += 28;
+
+            doc.setTextColor(15, 23, 42);
+            tbody.querySelectorAll('tr').forEach(row => {
+                const service = row.querySelector('.item-service').value;
+                const hsn = row.querySelector('.item-hsn').value;
+                const qty = row.querySelector('.item-qty').value;
+                const rate = parseFloat(row.querySelector('.item-rate').value) || 0;
+                const gstRate = row.querySelector('.item-gst-rate').value;
+                const amount = parseFloat(row.querySelector('.item-amount').dataset.value) || 0;
+                const wrapped = doc.splitTextToSize(service || '', cols.service.width);
+                doc.text(wrapped, cols.service.x, y);
+                doc.text(hsn || '',           cols.hsn.x,    y);
+                doc.text(String(qty),         cols.qty.x,    y);
+                doc.text(formatPdfAmount(rate), cols.rate.x, y);
+                doc.text(gstRate + '%',       cols.gstPct.x, y);
+                doc.text(formatPdfAmount(amount), cols.amount.x, y, { align: 'right' });
+                y += Math.max(wrapped.length, 1) * 12 + 6;
+            });
+
+            // Totals — split into CGST/SGST or IGST mirroring the on-screen panel.
+            y += 10;
+            doc.setDrawColor(203, 213, 225);
+            doc.line(left, y, right, y);
+            y += 18;
+            const labelX = right - 200;
+
+            doc.text('Subtotal:', labelX, y);
+            doc.text(rupeeForPdf(subtotalEl.textContent), right, y, { align: 'right' });
+            y += 14;
+
+            const cgstAmount = document.getElementById('cgst-amount').textContent;
+            const sgstAmount = document.getElementById('sgst-amount').textContent;
+            const igstAmount = document.getElementById('igst-amount').textContent;
+            if (!document.getElementById('cgst-row').hidden) {
+                doc.text('CGST:', labelX, y);
+                doc.text(rupeeForPdf(cgstAmount), right, y, { align: 'right' });
+                y += 14;
+            }
+            if (!document.getElementById('sgst-row').hidden) {
+                doc.text('SGST:', labelX, y);
+                doc.text(rupeeForPdf(sgstAmount), right, y, { align: 'right' });
+                y += 14;
+            }
+            if (!document.getElementById('igst-row').hidden) {
+                doc.text('IGST:', labelX, y);
+                doc.text(rupeeForPdf(igstAmount), right, y, { align: 'right' });
+                y += 14;
+            }
+
+            y += 4;
+            doc.setFontSize(12);
+            doc.setTextColor(30, 58, 138);
+            doc.text('Grand Total:', labelX, y);
+            doc.text(rupeeForPdf(grandTotalEl.textContent), right, y, { align: 'right' });
+            y += 22;
+
+            // Amount in words (parsed back from the formatted on-screen total to
+            // avoid recomputing). Wraps if the page width is exceeded.
+            doc.setFontSize(10);
+            doc.setTextColor(15, 23, 42);
+            const grandTotalNum = parseFloat(grandTotalEl.textContent.replace(/[^\d.]/g, '')) || 0;
+            const wordsLine = 'Amount in words: ' + inrInWords(grandTotalNum);
+            const wordsWrapped = doc.splitTextToSize(wordsLine, right - left);
+            doc.text(wordsWrapped, left, y);
+
+            const filename = (invoiceNumberEl.value || 'invoice') + '.pdf';
+            doc.save(filename);
+
+            // Advance the counter so the next bill gets a fresh number.
+            // Increment by 1 from whatever the stored "next" was — this keeps
+            // the sequence predictable even if the user manually edited the
+            // input for this particular bill.
+            const nextSeq = getNextSeq() + 1;
+            setNextSeq(nextSeq);
+            invoiceNumberEl.value = buildInvoiceNumber(nextSeq);
+
+            btn.disabled = false;
+            btn.textContent = originalLabel;
+        });
+    </script>
+</body>
+</html>

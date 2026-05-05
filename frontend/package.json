@@ -1,0 +1,15 @@
+{
+  "name": "frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve --proxy-config proxy.conf.json",
+    "prebuild": "node scripts/inject-env.cjs",
+    "build": "ng build --configuration production",
+    "test": "ng test"
+  },
+  "comments": {
+    "_dependencies": "When you populate this directory with `ng new` or copy your existing Angular app, merge that package.json's dependencies/devDependencies into this file (or replace this file). The `start`, `prebuild`, and `build` scripts above are the ones the deploy pipeline relies on — keep them."
+  }
+}
