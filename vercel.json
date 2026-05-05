@@ -1,8 +1,6 @@
 {
-  "buildCommand": "npm run build:frontend",
-  "outputDirectory": "frontend/dist/invoice-generator",
-  "installCommand": "npm install",
-  "rewrites": [
-    { "source": "/((?!assets/).*)", "destination": "/index.html" }
-  ]
+  "buildCommand": "mkdir -p public && cp invoice.html public/index.html",
+  "outputDirectory": "public",
+  "installCommand": "echo 'static deploy — no install needed'",
+  "framework": null
 }
